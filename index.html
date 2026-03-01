@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0a0a0f">
+<title>TimeTrack</title>
+<link rel="manifest" href="data:application/json;base64,eyJuYW1lIjoiVGltZVRyYWNrIiwic2hvcnRfbmFtZSI6IlRpbWVUcmFjayIsInN0YXJ0X3VybCI6Ii4iLCJkaXNwbGF5Ijoic3RhbmRhbG9uZSIsImJhY2tncm91bmRfY29sb3IiOiIjMGEwYTBmIiwidGhlbWVfY29sb3IiOiIjMGEwYTBmIn0=">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+    background: linear-gradient(170deg, #0a0a0f 0%, #0f1419 40%, #0a0f14 100%);
+    color: #fff; -webkit-tap-highlight-color: transparent;
+  }
+  .mono { font-family: 'JetBrains Mono', 'Fira Code', monospace; }
+  input[type="text"], input[type="number"] { outline: none; }
+  input[type="checkbox"] { accent-color: #22c55e; width: 16px; height: 16px; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+  @keyframes fadeIn { from { opacity: 0; transform: translateX(-50%) translateY(8px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
+  @keyframes fadeOut { from { opacity: 1; } to { opacity: 0; } }
+
+  #app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; max-width: 480px; margin: 0 auto; position: relative; overflow: hidden; }
+
+  .header { padding: 20px 20px 12px; border-bottom: 1px solid rgba(255,255,255,0.06); flex-shrink: 0; }
+  .header-row { display: flex; align-items: center; justify-content: space-between; }
+  .header h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.5px; }
+  .header-date { font-size: 12px; color: rgba(255,255,255,0.35); margin-top: 2px; }
+  .status-badge {
+    display: flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 20px;
+  }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; }
+  .status-text { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; }
+
+  .stats-row { padding: 12px 20px; display: flex; gap: 12px; flex-shrink: 0; }
+  .stat-card {
+    flex: 1; padding: 10px 12px; border-radius: 8px;
+    background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);
+  }
+  .stat-label { font-size: 10px; color: rgba(255,255,255,0.35); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+  .stat-value { font-size: 18px; font-weight: 700; }
+
+  .tabs { display: flex; padding: 0 20px; gap: 4px; flex-shrink: 0; }
+  .tab-btn {
+    flex: 1; padding: 10px 0; border: none; border-radius: 8px 8px 0 0; cursor: pointer;
+    font-size: 12px; font-weight: 600; font-family: inherit; letter-spacing: 0.5px;
+    transition: all 0.2s; background: transparent; color: rgba(255,255,255,0.35);
+    border-bottom: 2px solid transparent;
+  }
+  .tab-btn.active { background: rgba(255,255,255,0.06); color: #fff; border-bottom-color: #22c55e; }
+
+  .content { flex: 1; padding: 20px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+
+  /* Clock tab */
+  .clock-container { display: flex; flex-direction: column; align-items: center; padding-top: 20px; gap: 28px; }
+  .clock-ring { position: relative; width: 260px; height: 260px; }
+  .clock-btn {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: 200px; height: 200px; border-radius: 50%; border: none; cursor: pointer;
+    color: #fff; font-family: 'JetBrains Mono', monospace; font-size: 18px;
+    font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; transition: all 0.3s ease;
+  }
+  .clock-btn.off {
+    background: radial-gradient(circle at 40% 35%, #22c55e, #15803d);
+    box-shadow: 0 0 40px rgba(34,197,94,0.4), inset 0 2px 4px rgba(255,255,255,0.15);
+  }
+  .clock-btn.on {
+    background: radial-gradient(circle at 40% 35%, #dc2626, #991b1b);
+    box-shadow: 0 0 40px rgba(220,38,38,0.4), inset 0 2px 4px rgba(255,255,255,0.15);
+  }
+  .clock-icon { font-size: 28px; margin-bottom: 4px; }
+  .clock-elapsed { font-size: 13px; font-weight: 400; margin-top: 6px; opacity: 0.9; letter-spacing: 0.5px; }
+  .clock-in-time { font-size: 13px; color: rgba(255,255,255,0.5); }
+  .notif-btn {
+    padding: 10px 20px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.12);
+    background: rgba(255,255,255,0.04); color: rgba(255,255,255,0.6);
+    cursor: pointer; font-size: 13px; font-family: inherit;
+  }
+  .notif-active { font-size: 11px; color: rgba(34,197,94,0.6); }
+
+  /* Schedule tab */
+  .schedule-intro { margin-bottom: 16px; }
+  .schedule-intro h2 { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+  .schedule-intro p { font-size: 12px; color: rgba(255,255,255,0.35); line-height: 1.5; }
+  .day-card {
+    padding: 10px 12px; border-radius: 10px; margin-bottom: 10px; transition: all 0.2s;
+  }
+  .day-header { display: flex; align-items: center; justify-content: space-between; }
+  .day-header label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  .day-name { font-size: 14px; font-weight: 700; }
+  .block-count { font-size: 11px; color: rgba(255,255,255,0.3); }
+  .add-block-btn {
+    background: rgba(34,197,94,0.1); border: 1px solid rgba(34,197,94,0.25);
+    border-radius: 6px; color: #22c55e; cursor: pointer; font-size: 16px;
+    width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
+    font-weight: 700; line-height: 1; padding: 0;
+  }
+  .block-row {
+    display: flex; align-items: center; gap: 4px; padding: 6px 8px; margin-top: 6px;
+    border-radius: 6px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05);
+  }
+  .block-num { font-size: 10px; color: rgba(255,255,255,0.25); font-weight: 700; min-width: 14px; text-align: center; }
+  .time-input {
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 6px; color: #fff; padding: 6px 6px; font-size: 14px; width: 44px;
+    text-align: center; font-family: 'JetBrains Mono', monospace;
+  }
+  .time-sep { color: rgba(255,255,255,0.4); font-weight: 700; font-size: 14px; }
+  .time-arrow { color: rgba(255,255,255,0.25); margin: 0 3px; font-size: 12px; }
+  .remove-block-btn {
+    background: none; border: none; color: rgba(239,68,68,0.45); cursor: pointer;
+    font-size: 13px; padding: 2px 4px; margin-left: auto; line-height: 1; border-radius: 4px;
+  }
+
+  /* History tab */
+  .history-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+  .history-header h2 { font-size: 16px; font-weight: 700; }
+  .history-btns { display: flex; gap: 6px; }
+  .export-btn {
+    padding: 6px 12px; border-radius: 6px; border: 1px solid rgba(34,197,94,0.3);
+    background: rgba(34,197,94,0.08); color: #22c55e; cursor: pointer;
+    font-size: 12px; font-weight: 600; font-family: inherit;
+  }
+  .clear-btn {
+    padding: 6px 12px; border-radius: 6px; border: 1px solid rgba(239,68,68,0.2);
+    background: rgba(239,68,68,0.05); color: rgba(239,68,68,0.6); cursor: pointer;
+    font-size: 12px; font-weight: 600; font-family: inherit;
+  }
+  .day-group-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; padding: 0 4px; }
+  .day-group-date { font-size: 13px; font-weight: 700; color: rgba(255,255,255,0.6); text-transform: uppercase; letter-spacing: 1px; }
+  .day-group-total { font-size: 12px; color: #22c55e; font-weight: 600; }
+  .log-entry {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 12px; margin-bottom: 4px; border-radius: 6px;
+    background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);
+  }
+  .log-times { font-size: 13px; }
+  .log-in { color: #22c55e; }
+  .log-arrow { color: rgba(255,255,255,0.3); margin: 0 6px; }
+  .log-out { color: #ef4444; }
+  .log-active { color: #eab308; }
+  .log-duration { font-size: 12px; color: rgba(255,255,255,0.4); }
+  .delete-log-btn {
+    background: none; border: none; color: rgba(255,255,255,0.2); cursor: pointer;
+    font-size: 14px; padding: 4px; line-height: 1; border-radius: 4px;
+  }
+  .empty-state { text-align: center; color: rgba(255,255,255,0.3); padding: 32px; font-size: 14px; }
+  .day-group { margin-bottom: 16px; }
+
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    padding: 10px 20px; border-radius: 8px; background: rgba(34,197,94,0.15);
+    border: 1px solid rgba(34,197,94,0.3); color: #22c55e;
+    font-size: 13px; font-weight: 600; backdrop-filter: blur(12px);
+    animation: fadeIn 0.2s ease; z-index: 100;
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+(function() {
+  "use strict";
+
+  // ─── Helpers ───
+  const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+  const DAY_ABBR = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const JS_DAY_MAP = { Monday:1, Tuesday:2, Wednesday:3, Thursday:4, Friday:5, Saturday:6, Sunday:0 };
+  const KEYS = { logs: "tt:logs", schedule: "tt:schedule", status: "tt:status" };
+
+  function pad(n) { return String(n).padStart(2, "0"); }
+  function fmtTime(ts) { const d = new Date(ts); return pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds()); }
+  function fmtDate(ts) { return new Date(ts).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" }); }
+  function fmtDur(ms) {
+    if (ms < 0) ms = 0;
+    const h = Math.floor(ms / 3600000), m = Math.floor((ms % 3600000) / 60000);
+    return h + "h " + m + "m";
+  }
+  function load(key, fallback) { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch(e) { return fallback; } }
+  function save(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch(e) {} }
+
+  function makeBlock(sh,sm,eh,em) { return { startHour: sh||"09", startMin: sm||"00", endHour: eh||"17", endMin: em||"00" }; }
+
+  function defaultSchedule() {
+    const s = {};
+    DAYS.forEach(d => {
+      const wd = d !== "Saturday" && d !== "Sunday";
+      s[d] = { enabled: wd, blocks: [makeBlock()] };
+    });
+    return s;
+  }
+
+  function migrateSchedule(s) {
+    const m = {};
+    DAYS.forEach(d => {
+      const c = s[d];
+      if (!c) m[d] = defaultSchedule()[d];
+      else if (c.blocks) m[d] = c;
+      else m[d] = { enabled: c.enabled, blocks: [makeBlock(c.startHour, c.startMin, c.endHour, c.endMin)] };
+    });
+    return m;
+  }
+
+  // ─── State ───
+  let state = {
+    tab: "clock",
+    isWorking: false,
+    clockInTime: null,
+    logs: [],
+    schedule: defaultSchedule(),
+    notifPerm: "default",
+    toast: null,
+    toastTimer: null,
+  };
+
+  // Load saved state
+  state.logs = load(KEYS.logs, []);
+  state.schedule = migrateSchedule(load(KEYS.schedule, defaultSchedule()));
+  const savedStatus = load(KEYS.status, { isWorking: false, clockInTime: null });
+  if (savedStatus.isWorking && savedStatus.clockInTime) {
+    state.isWorking = true;
+    state.clockInTime = savedStatus.clockInTime;
+  }
+  if ("Notification" in window) state.notifPerm = Notification.permission;
+
+  // ─── Notifications ───
+  let notifTimeouts = [];
+  function scheduleNotifs() {
+    notifTimeouts.forEach(t => clearTimeout(t));
+    notifTimeouts = [];
+    if (!("Notification" in window) || Notification.permission !== "granted") return;
+    const now = Date.now();
+    const today = new Date();
+    const curDay = today.getDay();
+    DAYS.forEach(dayName => {
+      const cfg = state.schedule[dayName];
+      if (!cfg || !cfg.enabled) return;
+      const target = JS_DAY_MAP[dayName];
+      const ahead = (target - curDay + 7) % 7;
+      cfg.blocks.forEach((block, idx) => {
+        const label = cfg.blocks.length > 1 ? " (block " + (idx+1) + ")" : "";
+        [["start", block.startHour, block.startMin, "Time to Clock In!", "Your scheduled start time for " + dayName + label + " is now."],
+         ["end", block.endHour, block.endMin, "Time to Clock Out!", "Your scheduled end time for " + dayName + label + " is now."]
+        ].forEach(([type, hh, mm, title, body]) => {
+          const d = new Date(today);
+          d.setDate(today.getDate() + ahead);
+          d.setHours(parseInt(hh), parseInt(mm), 0, 0);
+          const delay = d.getTime() - now;
+          if (delay > 0 && delay < 7*24*3600000) {
+            notifTimeouts.push(setTimeout(() => {
+              new Notification(title, { body, tag: type + "-" + dayName + "-" + idx });
+            }, delay));
+          }
+        });
+      });
+    });
+  }
+
+  // ─── Rendering ───
+  let elapsedInterval = null;
+
+  function showToast(msg) {
+    state.toast = msg;
+    clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(() => { state.toast = null; render(); }, 2500);
+    render();
+  }
+
+  function el(tag, attrs, ...children) {
+    const e = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(k => {
+      if (k === "className") e.className = attrs[k];
+      else if (k === "style" && typeof attrs[k] === "object") Object.assign(e.style, attrs[k]);
+      else if (k.startsWith("on")) e.addEventListener(k.slice(2).toLowerCase(), attrs[k]);
+      else e.setAttribute(k, attrs[k]);
+    });
+    children.flat().forEach(c => {
+      if (c == null) return;
+      if (typeof c === "string" || typeof c === "number") e.appendChild(document.createTextNode(c));
+      else e.appendChild(c);
+    });
+    return e;
+  }
+
+  function renderHeader() {
+    const now = new Date();
+    const dateStr = now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+    const working = state.isWorking;
+    return el("div", { className: "header" },
+      el("div", { className: "header-row" },
+        el("div", null,
+          el("h1", null, "TimeTrack"),
+          el("div", { className: "header-date mono" }, dateStr)
+        ),
+        el("div", { className: "status-badge", style: {
+          background: working ? "rgba(34,197,94,0.12)" : "rgba(255,255,255,0.04)",
+          border: "1px solid " + (working ? "rgba(34,197,94,0.25)" : "rgba(255,255,255,0.08)"),
+        }},
+          el("div", { className: "status-dot", style: {
+            background: working ? "#22c55e" : "#6b7280",
+            boxShadow: working ? "0 0 8px rgba(34,197,94,0.6)" : "none",
+            animation: working ? "pulse 2s infinite" : "none",
+          }}),
+          el("span", { className: "status-text", style: { color: working ? "#22c55e" : "rgba(255,255,255,0.4)" } },
+            working ? "Working" : "Off")
+        )
+      )
+    );
+  }
+
+  function calcWeekStats() {
+    const now = new Date();
+    const sow = new Date(now);
+    const jd = now.getDay();
+    sow.setDate(now.getDate() + (jd === 0 ? -6 : 1 - jd));
+    sow.setHours(0,0,0,0);
+    const wl = state.logs.filter(l => new Date(l.clockIn) >= sow);
+    let total = wl.reduce((s,l) => s + (l.clockOut ? new Date(l.clockOut) - new Date(l.clockIn) : 0), 0);
+    if (state.isWorking && state.clockInTime) total += Date.now() - state.clockInTime;
+    const schedHrs = DAYS.reduce((s, day) => {
+      const c = state.schedule[day];
+      if (!c.enabled) return s;
+      return c.blocks.reduce((bs, b) => {
+        const sh = parseInt(b.startHour) + parseInt(b.startMin)/60;
+        const eh = parseInt(b.endHour) + parseInt(b.endMin)/60;
+        return bs + Math.max(0, eh - sh);
+      }, s);
+    }, 0);
+    return { total, schedHrs, sessions: wl.length };
+  }
+
+  function renderStats() {
+    const { total, schedHrs, sessions } = calcWeekStats();
+    return el("div", { className: "stats-row" },
+      el("div", { className: "stat-card" },
+        el("div", { className: "stat-label" }, "This week"),
+        el("div", { className: "stat-value mono", style: { color: "#22c55e" } }, fmtDur(total))
+      ),
+      el("div", { className: "stat-card" },
+        el("div", { className: "stat-label" }, "Scheduled"),
+        el("div", { className: "stat-value mono" }, schedHrs.toFixed(1) + "h")
+      ),
+      el("div", { className: "stat-card" },
+        el("div", { className: "stat-label" }, "Sessions"),
+        el("div", { className: "stat-value mono" }, String(sessions))
+      )
+    );
+  }
+
+  function renderTabs() {
+    const tabs = [["clock", "\u23F1 Clock"], ["schedule", "\uD83D\uDCC5 Schedule"], ["history", "\uD83D\uDCCB History"]];
+    return el("div", { className: "tabs" },
+      tabs.map(([id, label]) =>
+        el("button", {
+          className: "tab-btn" + (state.tab === id ? " active" : ""),
+          onClick: () => { state.tab = id; render(); }
+        }, label)
+      )
+    );
+  }
+
+  function renderClock() {
+    const working = state.isWorking;
+    const elapsed = working && state.clockInTime ? Date.now() - state.clockInTime : 0;
+    const radius = 110, circ = 2 * Math.PI * radius;
+    const progress = working ? Math.min(elapsed / (8*3600000), 1) : 0;
+    const offset = circ - progress * circ;
+
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("width", "260"); svg.setAttribute("height", "260");
+    svg.style.cssText = "position:absolute;top:0;left:0;transform:rotate(-90deg)";
+    const c1 = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    c1.setAttribute("cx","130"); c1.setAttribute("cy","130"); c1.setAttribute("r", String(radius));
+    c1.setAttribute("fill","none"); c1.setAttribute("stroke","rgba(255,255,255,0.08)"); c1.setAttribute("stroke-width","8");
+    const c2 = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    c2.setAttribute("cx","130"); c2.setAttribute("cy","130"); c2.setAttribute("r", String(radius));
+    c2.setAttribute("fill","none"); c2.setAttribute("stroke", working ? "#22c55e" : "rgba(255,255,255,0.15)");
+    c2.setAttribute("stroke-width","8"); c2.setAttribute("stroke-linecap","round");
+    c2.setAttribute("stroke-dasharray", String(circ)); c2.setAttribute("stroke-dashoffset", String(offset));
+    c2.style.transition = "stroke-dashoffset 1s linear, stroke 0.4s";
+    svg.appendChild(c1); svg.appendChild(c2);
+
+    const btnContent = [
+      el("div", { className: "clock-icon" }, working ? "\u23F9" : "\u25B6"),
+      document.createTextNode(working ? "CLOCK OUT" : "CLOCK IN"),
+    ];
+    if (working) btnContent.push(el("div", { className: "clock-elapsed" }, fmtDur(elapsed)));
+
+    const btn = el("button", {
+      className: "clock-btn " + (working ? "on" : "off"),
+      onClick: toggleClock,
+    }, ...btnContent);
+
+    const ring = el("div", { className: "clock-ring" }, svg, btn);
+    const items = [ring];
+
+    if (working && state.clockInTime) {
+      items.push(el("div", { className: "clock-in-time mono" }, "Clocked in at " + fmtTime(state.clockInTime)));
+    }
+
+    if (state.notifPerm !== "granted") {
+      items.push(el("button", { className: "notif-btn", onClick: requestNotifs }, "\uD83D\uDD14 Enable Reminders"));
+    } else {
+      items.push(el("div", { className: "notif-active" }, "\u2713 Reminders active"));
+    }
+
+    return el("div", { className: "clock-container" }, ...items);
+  }
+
+  function renderSchedule() {
+    const cards = DAYS.map((day, di) => {
+      const cfg = state.schedule[day];
+      const headerItems = [
+        el("label", null,
+          el("input", { type: "checkbox", checked: cfg.enabled ? "checked" : undefined, onChange: () => {
+            state.schedule[day].enabled = !cfg.enabled;
+            save(KEYS.schedule, state.schedule); scheduleNotifs(); render();
+          }}),
+          el("span", { className: "day-name", style: { color: cfg.enabled ? "#fff" : "rgba(255,255,255,0.4)" } }, DAY_ABBR[di])
+        )
+      ];
+
+      const rightItems = [];
+      if (cfg.enabled) {
+        rightItems.push(
+          el("span", { className: "block-count" }, cfg.blocks.length + " block" + (cfg.blocks.length !== 1 ? "s" : "")),
+          el("button", { className: "add-block-btn", title: "Add time block", onClick: () => {
+            const last = cfg.blocks[cfg.blocks.length - 1];
+            const nsh = pad(Math.min(parseInt(last.endHour)+1, 23));
+            const neh = pad(Math.min(parseInt(last.endHour)+5, 23));
+            cfg.blocks.push(makeBlock(nsh, last.endMin, neh, last.endMin));
+            save(KEYS.schedule, state.schedule); scheduleNotifs(); render();
+          }}, "+")
+        );
+      }
+      const header = el("div", { className: "day-header" },
+        headerItems[0],
+        el("div", { style: { display: "flex", alignItems: "center", gap: "6px" } }, ...rightItems)
+      );
+
+      const blockEls = [];
+      if (cfg.enabled) {
+        cfg.blocks.forEach((block, bi) => {
+          const row = [];
+          if (cfg.blocks.length > 1) row.push(el("span", { className: "block-num" }, String(bi + 1)));
+
+          function timeField(field) {
+            const inp = el("input", { type: "text", className: "time-input", maxlength: "2", value: block[field] });
+            inp.addEventListener("input", function() {
+              block[field] = this.value.replace(/\D/g, "").slice(0, 2);
+              save(KEYS.schedule, state.schedule); scheduleNotifs();
+            });
+            return inp;
+          }
+          row.push(timeField("startHour"), el("span", { className: "time-sep" }, ":"), timeField("startMin"));
+          row.push(el("span", { className: "time-arrow" }, "\u2192"));
+          row.push(timeField("endHour"), el("span", { className: "time-sep" }, ":"), timeField("endMin"));
+
+          if (cfg.blocks.length > 1) {
+            row.push(el("button", { className: "remove-block-btn", title: "Remove block", onClick: () => {
+              cfg.blocks.splice(bi, 1);
+              save(KEYS.schedule, state.schedule); scheduleNotifs(); render();
+            }}, "\u2715"));
+          }
+          blockEls.push(el("div", { className: "block-row" }, ...row));
+        });
+      }
+
+      return el("div", { className: "day-card", style: {
+        background: cfg.enabled ? "rgba(34,197,94,0.04)" : "rgba(255,255,255,0.02)",
+        border: "1px solid " + (cfg.enabled ? "rgba(34,197,94,0.12)" : "rgba(255,255,255,0.06)"),
+        opacity: cfg.enabled ? 1 : 0.45,
+      }}, header, ...blockEls);
+    });
+
+    return el("div", null,
+      el("div", { className: "schedule-intro" },
+        el("h2", null, "Weekly Schedule"),
+        el("p", null, "Set your expected working blocks for each day. Use the + button to add multiple blocks per day (e.g. an early session before the school run, then a main block). You\u2019ll get a reminder at each start and end time.")
+      ),
+      ...cards
+    );
+  }
+
+  function renderHistory() {
+    const header = el("div", { className: "history-header" },
+      el("h2", null, "Work Log"),
+      el("div", { className: "history-btns" },
+        el("button", { className: "export-btn", onClick: exportCSV }, "\u2B07 Export CSV"),
+        el("button", { className: "clear-btn", onClick: () => {
+          if (state.logs.length === 0) return;
+          state.logs = []; save(KEYS.logs, []); showToast("All records cleared."); render();
+        }}, "Clear All")
+      )
+    );
+
+    if (state.logs.length === 0) {
+      return el("div", null, header, el("div", { className: "empty-state" }, "No records yet. Clock in to start tracking."));
+    }
+
+    const grouped = {};
+    state.logs.forEach(l => {
+      const k = new Date(l.clockIn).toLocaleDateString("en-GB");
+      if (!grouped[k]) grouped[k] = [];
+      grouped[k].push(l);
+    });
+    const sortedDates = Object.keys(grouped).sort((a, b) => {
+      const [dA,mA,yA] = a.split("/").map(Number);
+      const [dB,mB,yB] = b.split("/").map(Number);
+      return new Date(yB,mB-1,dB) - new Date(yA,mA-1,dA);
+    });
+
+    const groups = sortedDates.map(dk => {
+      const dl = grouped[dk];
+      const totalMs = dl.reduce((s,l) => s + (l.clockOut ? new Date(l.clockOut) - new Date(l.clockIn) : 0), 0);
+      const entries = dl.map((log, i) => {
+        const dur = log.clockOut ? new Date(log.clockOut) - new Date(log.clockIn) : null;
+        const right = [];
+        if (dur) right.push(el("span", { className: "log-duration mono" }, fmtDur(dur)));
+        right.push(el("button", { className: "delete-log-btn", title: "Delete entry", onClick: () => {
+          state.logs = state.logs.filter(l => l.id !== log.id);
+          save(KEYS.logs, state.logs); showToast("Entry deleted."); render();
+        }}, "\u2715"));
+
+        return el("div", { className: "log-entry" },
+          el("div", { className: "log-times mono" },
+            el("span", { className: "log-in" }, fmtTime(log.clockIn)),
+            el("span", { className: "log-arrow" }, "\u2192"),
+            el("span", { className: log.clockOut ? "log-out" : "log-active" }, log.clockOut ? fmtTime(log.clockOut) : "Active")
+          ),
+          el("div", { style: { display: "flex", alignItems: "center", gap: "10px" } }, ...right)
+        );
+      });
+
+      return el("div", { className: "day-group" },
+        el("div", { className: "day-group-header" },
+          el("span", { className: "day-group-date" }, fmtDate(dl[0].clockIn)),
+          el("span", { className: "day-group-total mono" }, "Total: " + fmtDur(totalMs))
+        ),
+        ...entries
+      );
+    });
+
+    return el("div", null, header, ...groups);
+  }
+
+  function render() {
+    const app = document.getElementById("app");
+    app.innerHTML = "";
+    app.appendChild(renderHeader());
+    app.appendChild(renderStats());
+    app.appendChild(renderTabs());
+
+    const content = el("div", { className: "content" });
+    if (state.tab === "clock") content.appendChild(renderClock());
+    else if (state.tab === "schedule") content.appendChild(renderSchedule());
+    else if (state.tab === "history") content.appendChild(renderHistory());
+    app.appendChild(content);
+
+    if (state.toast) {
+      app.appendChild(el("div", { className: "toast" }, state.toast));
+    }
+
+    // Elapsed timer
+    clearInterval(elapsedInterval);
+    if (state.isWorking && state.tab === "clock") {
+      elapsedInterval = setInterval(() => {
+        const elBtn = document.querySelector(".clock-elapsed");
+        if (elBtn && state.clockInTime) elBtn.textContent = fmtDur(Date.now() - state.clockInTime);
+        // Also update stats
+        const statVal = document.querySelector(".stat-value.mono");
+        if (statVal) { const { total } = calcWeekStats(); statVal.textContent = fmtDur(total); }
+      }, 1000);
+    }
+  }
+
+  // ─── Actions ───
+  function toggleClock() {
+    const now = Date.now();
+    if (!state.isWorking) {
+      state.isWorking = true;
+      state.clockInTime = now;
+      save(KEYS.status, { isWorking: true, clockInTime: now });
+      showToast("Clocked in!");
+    } else {
+      const log = { id: state.clockInTime + "-" + now, clockIn: state.clockInTime, clockOut: now };
+      state.logs.unshift(log);
+      state.isWorking = false;
+      state.clockInTime = null;
+      save(KEYS.logs, state.logs);
+      save(KEYS.status, { isWorking: false, clockInTime: null });
+      showToast("Clocked out! Session saved.");
+    }
+    render();
+  }
+
+  function requestNotifs() {
+    if ("Notification" in window) {
+      Notification.requestPermission().then(perm => {
+        state.notifPerm = perm;
+        if (perm === "granted") { scheduleNotifs(); showToast("Notifications enabled!"); }
+        render();
+      });
+    }
+  }
+
+  function exportCSV() {
+    if (state.logs.length === 0) { showToast("No data to export."); return; }
+    const sorted = [...state.logs].sort((a,b) => a.clockIn - b.clockIn);
+    const header = "Date,Day,Clock In,Clock Out,Duration (hours),Duration (minutes)";
+    const rows = sorted.map(log => {
+      const cin = new Date(log.clockIn), cout = log.clockOut ? new Date(log.clockOut) : null;
+      const dateStr = pad(cin.getDate()) + "/" + pad(cin.getMonth()+1) + "/" + cin.getFullYear();
+      const dayStr = cin.toLocaleDateString("en-GB", { weekday: "long" });
+      const inStr = pad(cin.getHours()) + ":" + pad(cin.getMinutes()) + ":" + pad(cin.getSeconds());
+      const outStr = cout ? pad(cout.getHours()) + ":" + pad(cout.getMinutes()) + ":" + pad(cout.getSeconds()) : "Active";
+      const durMs = cout ? cout - cin : 0;
+      return dateStr + "," + dayStr + "," + inStr + "," + outStr + "," + (durMs/3600000).toFixed(2) + "," + Math.round(durMs/60000);
+    });
+    const csv = [header, ...rows].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = "timesheet_" + new Date().toISOString().slice(0,10) + ".csv";
+    a.click(); URL.revokeObjectURL(url);
+    showToast("CSV exported!");
+  }
+
+  // ─── Init ───
+  scheduleNotifs();
+  render();
+})();
+</script>
+</body>
+</html>
